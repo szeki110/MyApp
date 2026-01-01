@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+    <meta charset="UTF-8">
+    <!-- Viewport 設定：禁止縮放 (user-scalable=no)，適配手機寬度 -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#c0392b">
+    
+    <!-- 引入 PWA Manifest -->
+    <link rel="manifest" href="manifest.json">
+    
+    <!-- iOS 支援設定 -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="聖誕抽題">
+
+    <title>聖誕 Party 抽題機</title>
+    <style>
+        body {
+            font-family: "Microsoft JhengHei", -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: #c0392b; /* 聖誕紅 */
+            color: white;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            overflow: hidden;
+            background-image: radial-gradient(circle, #e74c3c 10%, #c0392b 90%);
+            touch-action: manipulation; /* 優化手機點擊 */
+            -webkit-user-select: none; /* 禁止選取文字 */
+            user-select: none;
+        }
+
+        .container {
+            text-align: center;
+            width: 85%;
+            max-width: 500px;
+            background: rgba(255, 255, 255, 0.1);
+            padding: 20px;
+            border-radius: 20px;
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            min-height: 60vh;
+        }
+
+        h1 {
+            font-size: 1.6rem;
+            margin: 0 0 15px 0;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .card-area {
+            flex-grow: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+        }
+
+        .card {
+            background-color: #fff;
+            color: #2c3e50;
+            width: 100%;
+            height: 250px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 15px;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.2);
+            position: relative;
+            overflow: hidden;
+            border: 4px solid #f1c40f;
+        }
+
+        #word-display {
+            font-size: 3.2rem;
+            font-weight: 800;
+            padding: 10px;
+            line-height: 1.1;
+            opacity: 0;
+            transform: scale(0.5);
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            word-break: keep-all;
+        }
+
+        #word-display.show {
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        .controls {
+            margin-top: 20px;
+            width: 100%;
+        }
+
+        .btn {
+            background-color: #27ae60;
+            color: white;
+            border: none;
+            padding: 20px 0;
+            font-size: 1.6rem;
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 0 5px 0px #1e8449;
+            transition: transform 0.1s, background-color 0.2s, box-shadow 0.1s;
+            font-weight: bold;
+            width: 100%;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 1px 0px #1e8449;
+            background-color: #219150;
+        }
+
+        .status {
+            margin-top: 20px;
+            font-size: 1rem;
+            opacity: 0.9;
+            font-weight: bold;
+        }
+        
+        #reset-btn {
+            margin-top: 20px;
+            background: transparent;
+            border: 1px solid rgba(255,255,255,0.5);
+            color: white;
+            font-size: 0.9rem;
+            padding: 8px 20px;
+            border-radius: 20px;
+            cursor: pointer;
+        }
+        
+        .snowflake {
+            position: fixed;
+            top: -10px;
+            z-index: -1;
+            color: #fff;
+            font-size: 1em;
+            opacity: 0.8;
+            animation: fall linear forwards;
+            pointer-events: none;
+        }
+
+        @keyframes fall {
+            to { transform: translateY(105vh); }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>🎅 聖誕大電視 🎄</h1>
+        
+        <div class="card-area">
+            <div class="card">
+                <div id="word-display">按掣抽題</div>
+            </div>
+        </div>
+
+        <div class="controls">
+            <button class="btn" onclick="drawWord()">🎁 抽 一 條 !</button>
+            <div class="status">
+                題目剩餘: <span id="count">0</span>
+            </div>
+            <button id="reset-btn" onclick="confirmReset()">🔄 重新洗牌</button>
+        </div>
+    </div>
+
+    <script>
+        // --- 遊戲邏輯 ---
+        const originalList = [
+            "聖誕老人", "聖誕樹", "聖誕帽", "雪人", "馴鹿", "雪橇", "聖誕襪", 
+            "薑餅人", "聖誕星", "聖誕燈飾", "禮物盒", "拐杖糖", "火雞",
+            "天使", "加百列", "馬槽", "馬利亞", "約瑟", "嬰孩耶穌", 
+            "三位博士", "黃金", "乳香", "沒藥", "牧羊人", "伯利恆之星", 
+            "馬棚", "喜樂", "盼望", "救主耶穌", "羅馬希律王",
+            "寬恕", "愛", "平安", "祝福", "禱告", "聖經", "十字架", 
+            "敬拜", "詩歌", "恩典", "救贖"
+        ];
+
+        let currentList = [];
+        let isAnimating = false;
+
+        function init() {
+            resetGame();
+            createSnowflakes();
+        }
+
+        function updateCount() {
+            document.getElementById('count').innerText = currentList.length;
+        }
+
+        function drawWord() {
+            if (isAnimating) return;
+            const display = document.getElementById('word-display');
+            
+            if (currentList.length === 0) {
+                display.innerText = "完！🎉";
+                display.style.color = "#c0392b";
+                display.classList.add('show');
+                return;
+            }
+
+            isAnimating = true;
+            display.classList.remove('show');
+
+            setTimeout(() => {
+                const randomIndex = Math.floor(Math.random() * currentList.length);
+                const word = currentList[randomIndex];
+                currentList.splice(randomIndex, 1);
+
+                display.innerText = word;
+                if (word.length > 4) {
+                    display.style.fontSize = "2.2rem";
+                } else {
+                    display.style.fontSize = "3.2rem";
+                }
+                
+                display.style.color = "#2c3e50";
+                display.classList.add('show');
+                updateCount();
+                setTimeout(() => { isAnimating = false; }, 200);
+            }, 250); 
+        }
+
+        function confirmReset() {
+            if(confirm("確定要重新洗牌？所有題目會重置。")) {
+                resetGame();
+            }
+        }
+
+        function resetGame() {
+            currentList = [...originalList];
+            const display = document.getElementById('word-display');
+            display.innerText = "準備好未?";
+            display.style.fontSize = "2.5rem";
+            display.classList.add('show');
+            updateCount();
+        }
+
+        function createSnowflakes() {
+            setInterval(() => {
+                const flake = document.createElement('div');
+                flake.classList.add('snowflake');
+                flake.innerText = '❄';
+                flake.style.left = Math.random() * 100 + 'vw';
+                flake.style.animationDuration = Math.random() * 3 + 2 + 's';
+                flake.style.opacity = Math.random();
+                flake.style.fontSize = Math.random() * 10 + 10 + 'px';
+                document.body.appendChild(flake);
+                setTimeout(() => { flake.remove(); }, 5000);
+            }, 300);
+        }
+
+        init();
+
+        // --- PWA Service Worker 註冊 ---
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./sw.js')
+                    .then(registration => {
+                        console.log('ServiceWorker registration successful with scope: ', registration.scope);
+                    })
+                    .catch(err => {
+                        console.log('ServiceWorker registration failed: ', err);
+                    });
+            });
+        }
+    </script>
+</body>
+</html>
+
